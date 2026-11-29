@@ -314,7 +314,8 @@
         "tiling": true
     },
     "audio": {
-        "maxVolume": 100
+        "maxVolume": 100,
+        "disabled": []
     },
     "brightness": {
         "target": "focused",

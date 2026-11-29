@@ -12,12 +12,15 @@ import qs.services
 QtObject {
     id: root
 
-    readonly property var order: ["network", "bluetooth", "volume", "mic", "battery"]
+    readonly property var order: ["settings", "network", "bluetooth", "volume", "mic", "battery"]
 
     // Indicators that open their own Quick Settings page when clicked (the
     // rest of the button opens the main page): id → page
     readonly property var pages: ({
-            "bluetooth": "bluetooth"
+            "settings": "",
+            "network": "wifi",
+            "bluetooth": "bluetooth",
+            "volume": "sound"
         })
     signal pageRequested(string page)
 
@@ -67,6 +70,7 @@ QtObject {
     // Settings (bar.quickSettings.indicators)
     readonly property var indicators: {
         const all = Object.assign({}, live ? {
+            "settings": settings,
             "network": network,
             "bluetooth": bluetooth,
             "volume": volume,
@@ -85,6 +89,14 @@ QtObject {
 
     // Shown ids in order; styles use it to put gaps only between them
     readonly property var shownIds: order.filter(id => indicators[id]?.shown)
+
+    // Sliders, always first: opens the main page, apart from the others
+    readonly property var settings: ({
+            shown: true,
+            icon: "\u{f066a}", // md-tune-vertical
+            tone: "normal",
+            alert: false
+        })
 
     // Ethernet first; otherwise the Wi-Fi state
     readonly property var network: {
@@ -118,9 +130,10 @@ QtObject {
         };
     }
 
+    // Always there with an output device, so a click reaches the Sound page
     readonly property var volume: ({
-            shown: AudioService.sinkReady && AudioService.muted,
-            icon: "󰖁",
+            shown: AudioService.sinkReady,
+            icon: AudioService.muted ? "󰖁" : AudioService.systemIcon,
             tone: "normal",
             alert: false
         })

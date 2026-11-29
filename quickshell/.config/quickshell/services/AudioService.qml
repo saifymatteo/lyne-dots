@@ -3,8 +3,10 @@ pragma ComponentBehavior: Bound
 
 import Quickshell
 import Quickshell.Services.Pipewire
+import Quickshell.Io
 import QtQuick
 import qs.config
+import "audioRules.js" as AudioRules
 
 Singleton {
     id: root
@@ -129,5 +131,42 @@ Singleton {
         if (sourceReady && source.audio) {
             source.audio.muted = !source.audio.muted;
         }
+    }
+
+    // --- DISABLED DEVICES ---
+    // Like Windows' Disable: the device's node gets node.disabled through a
+    // WirePlumber config, so no app sees it until it's enabled. Kept in
+    // audio.disabled ([{ name, description, isSink }]); WirePlumber restarts
+    // to apply it (sound stops for a moment, the default comes back)
+
+    readonly property var disabled: StateService.get("audio.disabled", [])
+    readonly property string _disabledConf: Quickshell.env("HOME") + "/.config/wireplumber/wireplumber.conf.d/90-lyne-disabled.conf"
+
+    function canDisable(node): bool {
+        return AudioRules.canDisable(node?.name);
+    }
+
+    function disableDevice(node, isSink: bool): void {
+        if (!canDisable(node) || disabled.some(d => d.name === node.name))
+            return;
+        _applyDisabled([...disabled, {
+                "name": node.name,
+                "description": deviceName(node),
+                "isSink": isSink
+            }]);
+    }
+
+    function enableDevice(name: string): void {
+        _applyDisabled(disabled.filter(d => d.name !== name));
+    }
+
+    function _applyDisabled(list: var): void {
+        StateService.set("audio.disabled", list);
+        disabledProc.command = ["sh", "-c", 'mkdir -p "${1%/*}" && printf "%s" "$2" > "$1" && systemctl --user restart wireplumber', "sh", _disabledConf, AudioRules.config(list)];
+        disabledProc.running = true;
+    }
+
+    Process {
+        id: disabledProc
     }
 }

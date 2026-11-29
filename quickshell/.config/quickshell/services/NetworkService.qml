@@ -19,7 +19,7 @@ Singleton {
     // Quick Settings tile and the page show it ahead of the Wi-Fi state
     property var wired: null
     readonly property bool ethernetConnected: wired !== null
-    readonly property string wiredIcon: "󰈀"
+    readonly property string wiredIcon: "\u{f0318}" // md-lan-connect: a computer on a wired network
     onWiredChanged: {
         if (_viewers > 0)
             fetchDetails();

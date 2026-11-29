@@ -29,6 +29,12 @@ ClippingRectangle {
         id: sample
         live: false
         sampleIndicators: ({
+                "settings": {
+                    shown: true,
+                    icon: "\u{f066a}",
+                    tone: "normal",
+                    alert: false
+                },
                 "network": {
                     shown: true,
                     icon: "󰤨",
