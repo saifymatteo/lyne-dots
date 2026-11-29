@@ -14,6 +14,13 @@ QtObject {
 
     readonly property var order: ["network", "bluetooth", "volume", "mic", "battery"]
 
+    // Indicators that open their own Quick Settings page when clicked (the
+    // rest of the button opens the main page): id → page
+    readonly property var pages: ({
+            "bluetooth": "bluetooth"
+        })
+    signal pageRequested(string page)
+
     // Percentage next to the battery (bar.quickSettings.batteryPercent)
     readonly property bool batteryPercent: Config.barQsBatteryPercent
 

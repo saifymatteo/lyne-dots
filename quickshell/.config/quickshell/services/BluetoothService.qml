@@ -58,9 +58,11 @@ Singleton {
     // Per device: connect/disconnect notifications and the settled battery.
     // A device can report a placeholder level on connect (Xbox controllers
     // send 50%, the real level ~4 s later): a level counts once it changes
-    // after the first report, or 8 s after connecting.
+    // after the first report, or 8 s after connecting. The model is the
+    // ObjectModel itself, not `.values`: a new array on every device found
+    // while scanning would rebuild every delegate.
     Instantiator {
-        model: root.adapter?.devices?.values ?? []
+        model: root.adapter?.devices ?? null
 
         delegate: QtObject {
             id: watch
@@ -72,12 +74,16 @@ Singleton {
             property bool settled: false
             property int firstLevel: -1
             property string notifId: ""
+            // Set once created: the first `connected` is the state, not a change
+            property bool ready: false
             readonly property int shownLevel: connected && settled && hasBattery ? level : -1
 
             onShownLevelChanged: root._setLevel(modelData.address, shownLevel)
             onLevelChanged: seen()
             onHasBatteryChanged: seen()
             onConnectedChanged: {
+                if (!ready)
+                    return;
                 if (connected) {
                     settled = false;
                     firstLevel = -1;
@@ -92,7 +98,10 @@ Singleton {
                 }
             }
             // Already connected when the shell starts: the level is real
-            Component.onCompleted: settled = connected
+            Component.onCompleted: {
+                settled = connected;
+                ready = true;
+            }
             Component.onDestruction: root._setLevel(modelData.address, -1)
 
             function seen() {

@@ -40,6 +40,16 @@ Item {
         }
     }
 
+    // A left click on an indicator with its own page opens that page;
+    // other buttons and the other indicators fall through to the bar button
+    MouseArea {
+        anchors.fill: holder
+        anchors.leftMargin: -root.lead / 2
+        enabled: root.shown && root.model.live && root.model.pages[root.indicatorId] !== undefined
+        cursorShape: Qt.PointingHandCursor
+        onClicked: root.model.pageRequested(root.model.pages[root.indicatorId])
+    }
+
     Item {
         id: holder
 
