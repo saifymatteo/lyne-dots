@@ -68,7 +68,9 @@ function parse(json) {
             label: d.label ?? (d.children ?? []).map(c => c.label).find(l => l) ?? "",
             volumes: _volumes(d)
         }))
-        .filter(d => d.volumes.length > 0 || d.removable)
+        // Size 0 = no media: a stick another app ejected (the USB device
+        // stays until unplugged) or an empty card reader
+        .filter(d => d.size > 0 && (d.volumes.length > 0 || d.removable))
         .map(d => Object.assign(d, { label: d.removable ? d.label : "" }));
     const hasRoot = d => d.volumes.some(v => v.mount === "/");
     return drives.sort((a, b) => hasRoot(b) - hasRoot(a) || a.removable - b.removable || a.name.localeCompare(b.name));

@@ -55,6 +55,10 @@ test("an unmounted live USB is listed with its label, an unmounted internal disk
     assert.deepEqual(drives[0].volumes, []);
 });
 
+test("a stick ejected elsewhere (size 0, no partitions) is hidden", () => {
+    assert.deepEqual(parse([disk("sdc", { tran: "usb", rm: true, size: 0 })]), []);
+});
+
 test("bad lsblk output gives no drives; sizes switch to TiB", () => {
     assert.deepEqual(S.parse("not json"), []);
     assert.equal(S.formatSize(125625585664), "117.0 GiB");
