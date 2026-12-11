@@ -317,6 +317,7 @@
     },
     "audio": {
         "maxVolume": 100,
+        "volumeStep": 5,
         "disabled": []
     },
     "brightness": {
