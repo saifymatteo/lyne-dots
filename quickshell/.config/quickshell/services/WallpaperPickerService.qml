@@ -332,7 +332,7 @@ Singleton {
     }
 
     // ========================================================================
-    // IPC — qs ipc call wallpapers toggle|open|close
+    // IPC — qs ipc call wallpapers toggle|open|close|set PATH|current
     // ========================================================================
 
     IpcHandler {

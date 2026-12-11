@@ -2,7 +2,7 @@
 // region is mapped through the card's open scale and isn't rebuilt when the
 // scale animates, so the bottom rows (Quit) ended up outside the mask.
 const test = require("node:test");
-const assert = require("node:assert");
+const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 

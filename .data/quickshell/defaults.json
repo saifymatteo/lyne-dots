@@ -92,6 +92,7 @@
         "quickSettings": {
             "style": "icons",
             "batteryPercent": true,
+            "bluetoothPercent": true,
             "indicators": {
                 "network": true,
                 "bluetooth": true,
@@ -311,7 +312,8 @@
         "mic": true,
         "device": true,
         "layout": true,
-        "tiling": true
+        "tiling": true,
+        "bluetooth": true
     },
     "audio": {
         "maxVolume": 100,

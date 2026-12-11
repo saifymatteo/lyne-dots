@@ -125,7 +125,19 @@ messages="$(nv 'execute("messages")')"
 if [[ -n "${CONFIG_DEBUG:-}" ]]; then
     printf '%s\n\nMESSAGES:%s\n' "$health" "$messages"
 fi
-check "checkhealth vim.deprecated: OK" 1 "$(grep -c 'No deprecated functions detected' <<<"$health")"
+check "checkhealth vim.deprecated ran" yes "$(grep -qE 'No deprecated functions detected|WARNING .* is deprecated' <<<"$health" && echo yes || echo no)"
+# Each warning, unless the first frame of its stack (the caller) is in a
+# plugin listed here. lazydev.nvim still calls vim.uri_from_bufnr and
+# vim.uri_to_fname on Neovim 0.13 (folke/lazydev.nvim#146, fixed by PR #147):
+# drop it from the list once the plugin is updated
+tolerated='/lazydev\.nvim/'
+untolerated="$(awk -v ok="$tolerated" '
+    function flush() { if (warning != "" && first !~ ok) print warning }
+    /WARNING/ { flush(); warning = $0; first = ""; next }
+    first == "" && /\.lua:[0-9]+/ { first = $0 }
+    END { flush() }
+' <<<"$health")"
+check "checkhealth vim.deprecated: nothing deprecated called (but by the plugins tolerated)" "" "$untolerated"
 grep 'WARNING' <<<"$health" | sed 's/^/    /'
 check "no message about something deprecated" 0 "$(grep -ci 'deprecated' <<<"$messages")"
 # Notifications go to snacks.notifier, not :messages
@@ -210,7 +222,7 @@ check "vim.ui.select is snacks' picker" "1 1" \
 # Deprecated in the plugins without vim.deprecate (so no health warning):
 # gitsigns' next_hunk/prev_hunk, conform's lsp_fallback; and Neovim's own
 # that only warn when called
-old="$(grep -rnE 'vim\.loop\.|vim\.highlight\.|diagnostic\.goto_(next|prev)|\.(next|prev)_hunk\(|lsp_fallback|require\("lspconfig"\)\[' "$NVIM_DIR/lua" "$NVIM_DIR/init.lua")"
+old="$(grep -rnE 'vim\.loop\.|vim\.highlight\.|hl\.on_yank|diagnostic\.goto_(next|prev)|\.(next|prev)_hunk\(|lsp_fallback|require\("lspconfig"\)\[' "$NVIM_DIR/lua" "$NVIM_DIR/init.lua")"
 check "no deprecated names left in the config" "" "$old"
 
 # The repo's Lua is as stylua leaves it (.stylua.toml, Hyprland's left out

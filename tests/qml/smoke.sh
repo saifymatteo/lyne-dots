@@ -418,12 +418,25 @@ check() {
 
 # ev_is VALUE JS: the shell answers VALUE (for check)
 ev_is() { [[ "$(ev "$2")" == "$1" ]]; }
+# ipc_is VALUE TARGET FUNCTION [ARG...]: the IPC call answers VALUE
+ipc_is() { [[ "$(ipc "${@:2}")" == "$1" ]]; }
 
 # ev_soon VALUE JS: ev_is within 8 s (after an event the shell reads again)
 ev_soon() {
     local _
     for _ in {1..32}; do
         ev_is "$1" "$2" && return 0
+        sleep 0.25
+    done
+    return 1
+}
+
+# ipc_soon VALUE TARGET FUNCTION [ARG...]: ipc_is within 8 s (a call that
+# starts work and answers before it is done)
+ipc_soon() {
+    local _
+    for _ in {1..32}; do
+        ipc_is "$@" && return 0
         sleep 0.25
     done
     return 1
@@ -555,6 +568,11 @@ EOF
     step "wallpaper › delete the one in use" ev 'WallpaperService.deleteWallpapers([WallpaperService.currentWallpaper]); "ok"'
     check "wallpaper › the one in use stays" ev_soon true 'WallpaperService.currentWallpaper === "'"${pick[0]}"'"'
     check "wallpaper › its file stays" test -e "${pick[0]}"
+    # Scripts set and read the wallpaper over IPC; a relative path is refused
+    check "wallpaper › ipc refuses a relative path" ipc_is "error: absolute path required" wallpapers set smoke.jpg
+    step "wallpaper › ipc set" ipc wallpapers set "${pick[-1]}"
+    # set only starts wallpaper-set.sh: current changes once it is done
+    check "wallpaper › ipc current" ipc_soon "${pick[-1]}" wallpapers current
     step "wallpaper › transition reset" ev 'StateService.reset("wallpaper.transition"); StateService.reset("wallpaper.transitionSpeed"); WallpaperService.transition = "fade"; WallpaperService.transitionSpeed = "normal"; "ok"'
     step "wallpaper › page closed" ipc settings close
 
@@ -674,6 +692,9 @@ EOF
     for id in volume mic brightness layout tiling; do
         step "osd › $id" ev "OsdService.show('$id')"
     done
+    step "osd › bluetooth connected" ev "OsdService.showBluetooth('Smoke Buds', BluetoothService.getDeviceIcon(null), true)"
+    check "osd › bluetooth shows the device" ev_is "Smoke Buds" 'OsdService.shown && OsdService.kind === "bluetooth" ? OsdService.label : ""'
+    step "osd › bluetooth disconnected" ev "OsdService.showBluetooth('Smoke Buds', '', false)"
     step "welcome" ipc welcome open
     for _ in 1 2 3 4 5 6 7; do
         step "welcome › next" ev 'WelcomeService.next()'
