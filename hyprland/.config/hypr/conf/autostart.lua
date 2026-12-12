@@ -13,13 +13,14 @@
 local vars = require("conf/variables")
 local HOME = os.getenv("HOME")
 
--- Quickshell starts through scripts/start.sh, as lyne reload does: 2 jemalloc
--- arenas (less RSS) and Howdy's PAM module preloaded when the lock uses it.
+-- Quickshell runs with 2 jemalloc arenas: by default every new worker thread
+-- gets an arena that keeps its memory after the thread ends (~70 MB more RSS,
+-- same CPU). lyne reload starts it the same way.
 -- The polkit agent is KDE's where it's installed (Arch, Fedora's kf6 path),
 -- else hyprpolkitagent's user unit.
 local QS_SCRIPTS = HOME .. "/.config/quickshell/scripts"
 local system = {
-    { name = "Quickshell",        command = QS_SCRIPTS .. "/start.sh",
+    { name = "Quickshell",        command = "env MALLOC_CONF=narenas:2 quickshell",
       about = "Bar, notifications, launcher and this settings window" },
     { name = "Polkit agent",      command = "sh -c 'for a in /usr/lib/polkit-kde-authentication-agent-1 /usr/libexec/kf6/polkit-kde-authentication-agent-1; do [ -x \"$a\" ] && exec \"$a\"; done; exec systemctl --user start hyprpolkitagent.service'",
       about = "Asks for your password when an app needs admin rights" },

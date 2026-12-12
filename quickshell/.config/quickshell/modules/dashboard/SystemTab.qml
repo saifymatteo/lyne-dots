@@ -71,7 +71,7 @@ ColumnLayout {
             onClicked: {
                 root.closeRequested();
                 // The native package, else the Flathub app (Fedora has no package)
-                Quickshell.execDetached(["sh", "-c", "unset LD_PRELOAD MALLOC_CONF; command -v missioncenter >/dev/null && exec missioncenter; exec flatpak run io.missioncenter.MissionCenter"]); // i18n-ignore
+                Quickshell.execDetached(["sh", "-c", "command -v missioncenter >/dev/null && exec missioncenter; exec flatpak run io.missioncenter.MissionCenter"]); // i18n-ignore
             }
         }
     }

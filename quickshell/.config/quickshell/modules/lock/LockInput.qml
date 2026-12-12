@@ -379,6 +379,16 @@ ColumnLayout {
             color: Config.warningColor
         }
 
+        // Why the face scan failed (camera covered, not recognized...);
+        // the password still works
+        Text {
+            visible: LockService.faceFailure !== "" && !LockService.failed
+            text: "\u{f0004}  " + I18n.tr("%1. Type your password", LockService.faceFailure)
+            font.family: Config.font
+            font.pixelSize: Config.fontSizeSmall
+            color: Config.warningColor
+        }
+
         Text {
             visible: LockService.failed
             text: LockService.attempts > 1 ? I18n.tr("%1 (%2 attempts)", LockService.failMessage, LockService.attempts) : LockService.failMessage

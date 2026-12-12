@@ -15,12 +15,14 @@ A personal fork of [caioax/lyne-dots](https://github.com/caioax/lyne-dots), runn
 
 ### Face unlock lock screen (Howdy)
 
-- **Face on request:** the lock starts the password-only `login` stack, so locking never turns the camera on. A password typed early waits until PAM asks for it. PAM restarts after a failure and on wake, still without the camera.
-- **PAM service:** `lock.pamService` in `state.json` picks the `/etc/pam.d` stack the face button runs (for example `hyprlock`). The default is `login`.
-- **Face button:** "Unlock with Howdy" under the password field runs that stack once (Howdy, then its password fallback). It is hidden for `login`.
+This is [PR #24](https://github.com/caioax/lyne-dots/pull/24), off by default: Settings › Lock screen › Face unlock (experimental).
+
+- **Password on Enter:** the password works as on upstream (`login`, PAM starts on Enter), so locking never turns the camera on.
+- **Face button:** "Unlock with Howdy" under the password field runs the face stack once per click (Howdy, then its password fallback). A password typed during a scan wins.
+- **PAM service:** `lock.pamService` in `state.json` picks the face stack (`lyne-howdy` from the setup, or `hyprlock` here). The button shows only with `lock.howdy` on and that stack ready.
+- **Howdy:** stable 3.0.2, from the AUR `howdy` on Arch and the `scottnelson/howdy` COPR on Fedora.
 - **Primary monitor:** Settings › Monitors › Primary monitor (`monitors.primary`) gets the lock's password field and face button, and the power menu (Alt+F4), when it is connected; else they go on the focused monitor. The other monitors show only the clock (lock) or the dimmed backdrop (power menu).
-- **Crash guard:** `scripts/start.sh` preloads `pam_howdy.so` into Quickshell when the lock's stack uses it, because unloading the module can crash the next PAM log. Apps the shell launches don't inherit `LD_PRELOAD` or `MALLOC_CONF`.
-- **`loginctl lock-session`** locks the screen. Unlocking still needs PAM.
+- **No preload:** Quickshell runs each PAM transaction in a forked child, so `pam_howdy.so` never loads into the shell.
 
 ### Launcher calculator
 
@@ -48,8 +50,7 @@ A personal fork of [caioax/lyne-dots](https://github.com/caioax/lyne-dots), runn
 
 - **Clipboard:** `clipboard.enabled = false` stops keeping history.
 - **Wallpaper IPC:** `qs ipc call wallpapers set <path>` applies a wallpaper as Settings does; `current` prints it. Re-applying a path whose file changed rebuilds its thumbnail, so the daily Bing image refreshes.
-- **Start script:** autostart and `lyne reload` both start the shell through `scripts/start.sh`.
-- **State sync:** `lock.pamService`, `clipboard.enabled` and `matteo.switched` are in `defaults.json`, so `lyne state sync` keeps them.
+- **State sync:** `lock.howdy`, `lock.pamService`, `clipboard.enabled` and `matteo.switched` are in `defaults.json`, so `lyne state sync` keeps them.
 - **Power menu:** icon-only buttons show their label as a tooltip.
 
 Full list: `git log --oneline upstream/main..main`.
@@ -78,7 +79,7 @@ lyne reload
 
 When upstream changes its README, the merge conflicts on `README.md`. Keep this one with `git checkout --ours README.md`, then add anything new the fork changed.
 
-Fork commits are prefixed `fork:`. Generic fixes are offered upstream so the fork stays small. Run bats inside a lyne session with `env -u LD_PRELOAD -u MALLOC_CONF`.
+Fork commits are prefixed `fork:`. Generic fixes are offered upstream so the fork stays small. Run bats inside a lyne session with `env -u MALLOC_CONF`.
 
 ## License
 
