@@ -447,3 +447,21 @@ installed() { echo "lyne-sddm-git ${2:-0.2.0.r0}.g$(git -C "$SRC" rev-parse --sh
     run sddm 'sddm_update_check stable; echo "$SDDM_UPD_STATE $SDDM_UPD_REF"'
     assert_output "available v0.2.1"
 }
+
+@test "howdy: the face login pill only with the lock's face unlock and pam_howdy in SDDM's PAM" {
+    export LYNE_PAM_DIR="$BATS_TEST_TMPDIR/pam.d" LYNE_PAM_MODULES="$BATS_TEST_TMPDIR/security"
+    mkdir -p "$LYNE_PAM_DIR" "$LYNE_PAM_MODULES"
+    : >"$LYNE_PAM_MODULES/pam_howdy.so"
+    echo 'auth substack password-auth' >"$LYNE_PAM_DIR/sddm"
+    set_state '.lock.howdy = true'
+    run sddm sddm_apply
+    run conf
+    refute_line "howdy=true"
+    echo 'auth [success=1 default=ignore] pam_howdy.so' >>"$LYNE_PAM_DIR/sddm"
+    run sddm sddm_apply
+    run conf
+    assert_line "howdy=true"
+    run sddm 'LYNE_SDDM_OPTIONS='"'"'{"howdy": false}'"'"' sddm_apply'
+    run conf
+    refute_line "howdy=true"
+}
