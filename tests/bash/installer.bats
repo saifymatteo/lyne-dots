@@ -356,19 +356,15 @@ fedora() {
     export LYNE_OS_RELEASE="$BATS_TEST_TMPDIR/os-release"
 }
 
-@test "Fedora: the NVIDIA driver from RPM Fusion nonfree, no lyne-sddm; the variables alone on Atomic" {
+@test "Fedora: the NVIDIA driver from RPM Fusion nonfree; the variables alone on Atomic" {
     fedora
     hybrid
-    sddm_repo
-    ln -s /nonexistent/systemd/sddm.service "$LYNE_DM_LINK"
-    answers "categories=core" "reboot=no" "sddm=yes" "nvidia=driver+multilib"
+    answers "categories=core" "reboot=no" "nvidia=driver+multilib"
     run install --answers "$ANSWERS"
     assert_success
     assert_line "[ok] NVIDIA driver"
-    refute_line --partial "Login screen"
     run log
     assert_line "answer nvidia=driver+multilib"
-    assert_line "answer sddm=no"
     assert_line --partial "[dry-run] sudo dnf install -y https://mirrors.rpmfusion.org/nonfree/fedora/rpmfusion-nonfree-release-"
     assert_line "[dry-run] sudo dnf install -y akmod-nvidia xorg-x11-drv-nvidia-cuda libva-nvidia-driver xorg-x11-drv-nvidia-libs.i686 vulkan-loader.i686"
     refute_line --partial "nvidia-open-dkms"
@@ -392,6 +388,24 @@ fedora() {
     run log
     assert_line "answer nvidia=none"
     refute_line --partial "akmod-nvidia"
+}
+
+@test "Fedora with SDDM: lyne-sddm through dnf and its install.sh, no makepkg" {
+    fedora
+    sddm_repo
+    ln -s /nonexistent/systemd/sddm.service "$LYNE_DM_LINK"
+    answers "categories=core" "reboot=no"
+    run install --answers "$ANSWERS"
+    assert_success
+    assert_line "[ok] Login screen (lyne-sddm)"
+    run log
+    assert_line "review Login screen: lyne-sddm, its install.sh"
+    assert_line --partial "dnf install -y sddm sddm-x11"
+    assert_line --partial "would copy CaskaydiaCoveNerdFont-*.ttf"
+    assert_line --partial "git clone -q --depth 1 --branch v0.2.0"
+    assert_line --regexp '^\[dry-run\] .*/lyne-sddm/install\.sh ?$'
+    refute_line --partial "makepkg"
+    refute_line --partial "pacman"
 }
 
 @test "Fedora: --packages nvidia installs the driver like lyne nvidia install" {
