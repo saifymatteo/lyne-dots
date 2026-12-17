@@ -43,6 +43,41 @@ Item {
             current: AudioService.source
             isSink: false
         }
+
+        // Devices turned off from the ⋮ menu; their row turns them back on
+        Card {
+            visible: AudioService.disabled.length > 0
+            Layout.fillWidth: true
+
+            CardHeader {
+                icon: "\u{f0581}" // md-volume-variant-off
+                title: I18n.tr("Disabled")
+                subtitle: I18n.tr("Hidden from apps until enabled")
+            }
+
+            Repeater {
+                model: AudioService.disabled
+
+                DeviceRow {
+                    required property var modelData
+
+                    Layout.leftMargin: Config.padding
+                    Layout.rightMargin: Config.padding
+                    title: modelData.description
+                    subtitle: modelData.isSink ? I18n.tr("Output") : I18n.tr("Input")
+                    icon: modelData.isSink ? "\u{f04c3}" : "\u{f036c}"
+                    onClicked: AudioService.enableDevice(modelData.name)
+                    menuModel: [
+                        {
+                            text: I18n.tr("Enable"),
+                            icon: "\u{f012c}", // md-check
+                            action: "enable"
+                        }
+                    ]
+                    onMenuAction: AudioService.enableDevice(modelData.name)
+                }
+            }
+        }
     }
 
     component DeviceSection: Card {
@@ -89,6 +124,15 @@ Item {
                     else
                         AudioService.setDefaultSource(modelData);
                 }
+                menuModel: AudioService.canDisable(modelData) ? [
+                    {
+                        text: I18n.tr("Disable"),
+                        icon: "\u{f0581}", // md-volume-variant-off
+                        action: "disable",
+                        color: Config.errorColor
+                    }
+                ] : []
+                onMenuAction: AudioService.disableDevice(modelData, section.isSink)
             }
         }
     }

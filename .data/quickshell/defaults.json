@@ -319,7 +319,8 @@
     },
     "audio": {
         "maxVolume": 100,
-        "volumeStep": 5
+        "volumeStep": 5,
+        "disabled": []
     },
     "brightness": {
         "target": "focused",
