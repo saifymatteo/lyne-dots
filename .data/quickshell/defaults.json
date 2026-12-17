@@ -105,7 +105,8 @@
     },
     "clipboard": {
         "storeImages": true,
-        "maxItems": 750
+        "maxItems": 750,
+        "enabled": true
     },
     "launcher": {
         "favorites": [],
@@ -355,5 +356,8 @@
         "channel": "stable",
         "notify": true,
         "notified": ""
+    },
+    "matteo": {
+        "switched": ""
     }
 }
