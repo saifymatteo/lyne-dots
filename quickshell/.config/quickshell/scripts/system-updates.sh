@@ -4,8 +4,10 @@
 #
 #   system-updates.sh count   key=count lines: system, aur, flatpak
 #   system-updates.sh run     update everything (Topgrade when installed),
-#                             then say how it went and wait for a key: the
-#                             bar runs it in the floating terminal
+#                             answering the package managers' prompts (the
+#                             click was the yes; sudo still asks), then say
+#                             how it went and wait for a key: the bar runs it
+#                             in the floating terminal
 
 set -uo pipefail
 
@@ -18,7 +20,7 @@ source "$DOTS_DIR/.data/lyne-cli/lib/system-updates.sh"
 case "${1:-}" in
     count) lyne_updates_count ;;
     run)
-        lyne_updates_run
+        lyne_updates_run --yes
         status=$?
         echo
         if ((status == 0)); then
