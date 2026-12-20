@@ -36,6 +36,9 @@ ShellRoot {
     // Checks for a lyne-dots update a minute after the start
     property bool _updateReady: UpdateService.checking
 
+    // Counts the system and app updates two minutes after the start
+    property bool _systemUpdatesReady: SystemUpdateService.checking
+
     // Applies the saved mouse cursor on start
     property string _cursor: CursorService.theme
 

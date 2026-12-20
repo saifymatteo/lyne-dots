@@ -371,6 +371,12 @@ ColumnLayout {
             path: "update.notify"
             enabled: root.followsChannel
         }
+
+        ToggleRow {
+            label: I18n.tr("System and app updates")
+            description: DistroService.fedora ? I18n.tr("Counts dnf and Flatpak updates every few hours; the bar's update button installs them (with Topgrade when installed)") : I18n.tr("Counts pacman, AUR and Flatpak updates every few hours; the bar's update button installs them (with Topgrade when installed)")
+            path: "systemUpdates.check"
+        }
     }
 
     // ================= SYSTEM =================
