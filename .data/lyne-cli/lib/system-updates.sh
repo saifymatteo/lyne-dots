@@ -4,9 +4,12 @@
 #                        dnf), aur (the AUR helper's; Arch only) and flatpak.
 #                        Reads only: checkupdates (pacman-contrib) uses its own
 #                        copy of the sync database, dnf its metadata cache
-#   lyne_updates_run     Topgrade when it's installed (it finds every package
+#   lyne_updates_run [--yes]
+#                        Topgrade when it's installed (it finds every package
 #                        manager on its own), else pacman -Syu and the AUR
-#                        helper on Arch, dnf upgrade on Fedora, then Flatpak
+#                        helper on Arch, dnf upgrade on Fedora, then Flatpak.
+#                        --yes answers their prompts (the bar's button: the
+#                        click was the yes); only sudo still asks
 #
 # Usage: source this file (it sources distro.sh and pkg.sh for the helper).
 
@@ -42,26 +45,32 @@ lyne_updates_count() {
 }
 
 lyne_updates_run() {
+    # --yes: each tool's own "assume yes" flag
+    local topgrade=() dnf=() pacman=() flatpak=()
+    if [[ "${1:-}" == --yes ]]; then
+        # --no-ask-retry: a failed step goes to the summary instead of a prompt
+        topgrade=(--yes --no-ask-retry) dnf=(-y) pacman=(--noconfirm) flatpak=(-y)
+    fi
     if command -v topgrade &>/dev/null; then
-        topgrade
+        topgrade "${topgrade[@]}"
         return
     fi
     local status=0 helper
     if [[ "$(lyne_distro)" == fedora ]]; then
         echo -e "\e[1;34m:: Updating system packages (dnf)...\e[0m"
-        sudo dnf upgrade --refresh || status=1
+        sudo dnf upgrade --refresh "${dnf[@]}" || status=1
     else
         echo -e "\e[1;34m:: Updating system packages (pacman)...\e[0m"
-        sudo pacman -Syu || status=1
+        sudo pacman -Syu "${pacman[@]}" || status=1
         helper="$(_lyne_pkg_aur_helper)"
         if [[ -n "$helper" ]]; then
             echo -e "\e[1;34m:: Updating AUR packages ($helper)...\e[0m"
-            "$helper" -Syu || status=1
+            "$helper" -Syu "${pacman[@]}" || status=1
         fi
     fi
     if command -v flatpak &>/dev/null; then
         echo -e "\e[1;34m:: Updating Flatpak packages...\e[0m"
-        flatpak update || status=1
+        flatpak update "${flatpak[@]}" || status=1
     fi
     return "$status"
 }

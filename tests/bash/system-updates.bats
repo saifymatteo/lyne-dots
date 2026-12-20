@@ -56,8 +56,9 @@ fedora() { printf 'ID=fedora\n' >"$LYNE_OS_RELEASE"; }
     run "$SCRIPT" run </dev/null
     assert_success
     assert_output --partial "All updates complete"
-    run grep -c "^topgrade" "$STUB_LOG"
-    assert_output 1
+    # The click was the yes: no package manager prompt to answer
+    run grep "^topgrade" "$STUB_LOG"
+    assert_output "topgrade --yes --no-ask-retry"
     stub topgrade 'exit 3'
     run "$SCRIPT" run </dev/null
     assert_failure 3
@@ -70,15 +71,22 @@ fedora() { printf 'ID=fedora\n' >"$LYNE_OS_RELEASE"; }
     run "$SCRIPT" run </dev/null
     assert_success
     run cat "$STUB_LOG"
-    assert_line "sudo pacman -Syu"
-    assert_line "yay -Syu"
-    assert_line "flatpak update"
+    assert_line "sudo pacman -Syu --noconfirm"
+    assert_line "yay -Syu --noconfirm"
+    assert_line "flatpak update -y"
     : >"$STUB_LOG"
     fedora
     run "$SCRIPT" run </dev/null
     run cat "$STUB_LOG"
-    assert_line "sudo dnf upgrade --refresh"
+    assert_line "sudo dnf upgrade --refresh -y"
     refute_line --regexp "pacman|yay"
+}
+
+@test "all-update in a terminal still asks: no --yes" {
+    stub topgrade 'exit 0'
+    run in_lyne system-updates -- 'lyne_updates_run'
+    run grep "^topgrade" "$STUB_LOG"
+    assert_output "topgrade "
 }
 
 @test "checkupdates is an Arch package lyne installs, skipped on Fedora" {
