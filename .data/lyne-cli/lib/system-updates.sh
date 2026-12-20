@@ -1,0 +1,67 @@
+# system-updates.sh - Pending system and app updates, and running them
+#
+#   lyne_updates_count   one "key=count" line each: system (pacman repos, or
+#                        dnf), aur (the AUR helper's; Arch only) and flatpak.
+#                        Reads only: checkupdates (pacman-contrib) uses its own
+#                        copy of the sync database, dnf its metadata cache
+#   lyne_updates_run     Topgrade when it's installed (it finds every package
+#                        manager on its own), else pacman -Syu and the AUR
+#                        helper on Arch, dnf upgrade on Fedora, then Flatpak
+#
+# Usage: source this file (it sources distro.sh and pkg.sh for the helper).
+
+_LYNE_UPDATES_LIB="${BASH_SOURCE[0]%/*}"
+[[ "$_LYNE_UPDATES_LIB" != "${BASH_SOURCE[0]}" ]] || _LYNE_UPDATES_LIB=.
+# shellcheck source=pkg.sh
+source "$_LYNE_UPDATES_LIB/pkg.sh"
+
+# _lyne_updates_lines CMD...: CMD's non-empty output lines (0 when it fails
+# or isn't installed: checkupdates exits 2 when there's nothing to update)
+_lyne_updates_lines() {
+    command -v "$1" &>/dev/null || { echo 0; return; }
+    "$@" 2>/dev/null | grep -c .
+}
+
+lyne_updates_count() {
+    local system aur=0 helper flatpak=0
+    if [[ "$(lyne_distro)" == fedora ]]; then
+        # One line per package, though dnf lists each architecture
+        system="$(dnf -q repoquery --upgrades --qf '%{name}\n' 2>/dev/null | sort -u | grep -c .)"
+    else
+        system="$(_lyne_updates_lines checkupdates)"
+        helper="$(_lyne_pkg_aur_helper)"
+        [[ -n "$helper" ]] && aur="$(_lyne_updates_lines "$helper" -Qua)"
+    fi
+    if command -v flatpak &>/dev/null; then
+        flatpak="$({
+            flatpak remote-ls --user --updates --columns=application
+            flatpak remote-ls --system --updates --columns=application
+        } 2>/dev/null | grep -c .)"
+    fi
+    printf 'system=%s\naur=%s\nflatpak=%s\n' "$system" "$aur" "$flatpak"
+}
+
+lyne_updates_run() {
+    if command -v topgrade &>/dev/null; then
+        topgrade
+        return
+    fi
+    local status=0 helper
+    if [[ "$(lyne_distro)" == fedora ]]; then
+        echo -e "\e[1;34m:: Updating system packages (dnf)...\e[0m"
+        sudo dnf upgrade --refresh || status=1
+    else
+        echo -e "\e[1;34m:: Updating system packages (pacman)...\e[0m"
+        sudo pacman -Syu || status=1
+        helper="$(_lyne_pkg_aur_helper)"
+        if [[ -n "$helper" ]]; then
+            echo -e "\e[1;34m:: Updating AUR packages ($helper)...\e[0m"
+            "$helper" -Syu || status=1
+        fi
+    fi
+    if command -v flatpak &>/dev/null; then
+        echo -e "\e[1;34m:: Updating Flatpak packages...\e[0m"
+        flatpak update || status=1
+    fi
+    return "$status"
+}
