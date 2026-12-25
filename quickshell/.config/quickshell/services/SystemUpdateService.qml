@@ -10,7 +10,11 @@ import Quickshell.Io
 // count), shown by the bar's update button, notified once per new count.
 // Updating runs scripts/system-updates.sh run (Topgrade when installed) in
 // the floating terminal, and counts again when it closes.
-// systemUpdates.check turns it off
+// systemUpdates.check turns it off.
+// After a Hyprland update and a reboot, hyprpm plugins no longer load: a
+// minute after login the service checks them and rebuilds them in the
+// floating terminal (hyprpm update asks for the password).
+// Settings › About installs Topgrade when it's missing (hasTopgrade)
 Singleton {
     id: root
 
@@ -23,6 +27,7 @@ Singleton {
     property int flatpak: 0
     readonly property int total: system + aur + flatpak
     property bool checking: false
+    property bool hasTopgrade: false
     readonly property bool running: runProc.running
 
     function check() {
@@ -32,11 +37,20 @@ Singleton {
         countProc.running = true;
     }
 
-    function runUpdate() {
+    // run, rebuild-plugins or install-topgrade, in the floating terminal
+    function _runInTerminal(action) {
         if (runProc.running)
             return;
-        runProc.command = AppsService.floatingTerminalArgv(["bash", script, "run"]);
+        runProc.command = AppsService.floatingTerminalArgv(["bash", script, action]);
         runProc.running = true;
+    }
+
+    function runUpdate() {
+        _runInTerminal("run");
+    }
+
+    function installTopgrade() {
+        _runInTerminal("install-topgrade");
     }
 
     // Once per count: a new update since the last notification notifies again
@@ -66,6 +80,33 @@ Singleton {
         running: root.enabled
         interval: 2 * 60 * 1000
         onTriggered: root.check()
+    }
+
+    // Not behind systemUpdates.check: a Hyprland update from anywhere
+    // (pacman -Syu in a terminal) leaves the plugins unloaded too
+    Timer {
+        running: true
+        interval: 60 * 1000
+        onTriggered: pluginsProc.running = true
+    }
+
+    Process {
+        id: pluginsProc
+        command: ["bash", root.script, "plugins"]
+
+        stdout: StdioCollector {
+            onStreamFinished: {
+                if (text.trim() === "stale")
+                    root._runInTerminal("rebuild-plugins");
+            }
+        }
+    }
+
+    Process {
+        id: topgradeProc
+        running: true
+        command: ["sh", "-c", "command -v topgrade"]
+        onExited: code => root.hasTopgrade = code === 0
     }
 
     Timer {
@@ -102,7 +143,10 @@ Singleton {
     // The terminal closes when the update is done: count again
     Process {
         id: runProc
-        onExited: root.check()
+        onExited: {
+            topgradeProc.running = true;
+            root.check();
+        }
     }
 
     // notify-send prints the chosen action; it waits while the notification

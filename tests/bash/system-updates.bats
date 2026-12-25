@@ -89,6 +89,73 @@ fedora() { printf 'ID=fedora\n' >"$LYNE_OS_RELEASE"; }
     assert_output "topgrade "
 }
 
+@test "update: a Hyprland update says to reboot, and that plugins rebuild after login" {
+    stub rpm '[[ $1 == -qa ]] && cat "$BATS_TEST_TMPDIR/hypr"'
+    echo "hyprland 0.57.2-3" >"$BATS_TEST_TMPDIR/hypr"
+    stub topgrade 'echo "hyprland 0.57.2-4" >"$BATS_TEST_TMPDIR/hypr"'
+    stub hyprpm 'exit 0'
+    export LYNE_HYPRPM_DIR="$BATS_TEST_TMPDIR/hyprpm"
+    mkdir -p "$LYNE_HYPRPM_DIR/headersRoot"
+    fedora
+    run "$SCRIPT" run </dev/null
+    assert_success
+    assert_output --partial "Hyprland was updated: reboot to finish"
+    assert_output --partial "plugins rebuild after the next login"
+}
+
+@test "update: no reboot note when Hyprland didn't change" {
+    stub rpm '[[ $1 == -qa ]] && echo "hyprland 0.57.2-4"'
+    stub topgrade 'exit 0'
+    fedora
+    run "$SCRIPT" run </dev/null
+    refute_output --partial "reboot"
+}
+
+@test "plugins: stale only with hyprpm plugins whose headers don't match" {
+    export LYNE_HYPRPM_DIR="$BATS_TEST_TMPDIR/hyprpm"
+    stub hyprpm 'echo "✖ headers are not up-to-date, please run hyprpm update."; exit 1'
+    run "$SCRIPT" plugins
+    assert_output ok
+    mkdir -p "$LYNE_HYPRPM_DIR/headersRoot"
+    run "$SCRIPT" plugins
+    assert_output stale
+    stub hyprpm 'echo "✔ Loaded dynamic-cursors"'
+    run "$SCRIPT" plugins
+    assert_output ok
+}
+
+@test "rebuild-plugins: hyprpm update, then load them" {
+    stub hyprpm 'exit 0'
+    stub hyprctl 'exit 0'
+    run "$SCRIPT" rebuild-plugins </dev/null
+    assert_success
+    run grep -E "^hypr" "$STUB_LOG"
+    assert_output $'hyprpm update\nhyprpm reload -n\nhyprctl reload'
+    stub hyprpm '[[ $1 == update ]] && exit 1; exit 0'
+    run "$SCRIPT" rebuild-plugins </dev/null
+    assert_failure
+    assert_output --partial "The plugin rebuild failed"
+}
+
+@test "install-topgrade: the COPR on Fedora, the AUR helper on Arch" {
+    fedora
+    path_without topgrade
+    run "$SCRIPT" install-topgrade </dev/null
+    run grep -E "copr enable|dnf install" "$STUB_LOG"
+    assert_line --partial "copr enable -y lilay/topgrade"
+    assert_line --partial "install"
+    # The Fedora stand-in "installed" it
+    : >"$STUB_LOG"
+    : >"$FAKE_PKGS"
+    printf 'ID=arch\n' >"$LYNE_OS_RELEASE"
+    run "$SCRIPT" install-topgrade </dev/null
+    # The stand-in builds nothing: no topgrade afterwards is a failure
+    assert_failure
+    assert_output --partial "Topgrade wasn't installed"
+    run grep -E "^(yay|paru) " "$STUB_LOG"
+    assert_output "yay -S --needed --noconfirm topgrade"
+}
+
 @test "checkupdates is an Arch package lyne installs, skipped on Fedora" {
     run grep -c '"pacman-contrib"' "$REPO/.install/packages/utils.sh"
     assert_output 1

@@ -10,6 +10,13 @@
 #                        helper on Arch, dnf upgrade on Fedora, then Flatpak.
 #                        --yes answers their prompts (the bar's button: the
 #                        click was the yes); only sudo still asks
+#   lyne_updates_hypr_versions
+#                        the installed Hyprland packages (hypr*, aquamarine)
+#                        with versions: run compares them before and after
+#   lyne_updates_plugins_stale
+#                        0 when hyprpm has plugins whose headers no longer
+#                        match the running Hyprland (after a Hyprland update
+#                        and a reboot): hyprpm update rebuilds them
 #
 # Usage: source this file (it sources distro.sh and pkg.sh for the helper).
 
@@ -73,4 +80,29 @@ lyne_updates_run() {
         flatpak update "${flatpak[@]}" || status=1
     fi
     return "$status"
+}
+
+lyne_updates_hypr_versions() {
+    if [[ "$(lyne_distro)" == fedora ]]; then
+        rpm -qa --qf '%{NAME} %{VERSION}-%{RELEASE}\n' 'hypr*' 'aquamarine*' 2>/dev/null | sort
+    else
+        pacman -Q 2>/dev/null | grep -E '^(hypr|aquamarine)' | sort
+    fi
+}
+
+# hyprpm's state, root-owned; LYNE_HYPRPM_DIR for the tests
+_lyne_hyprpm_dir() { echo "${LYNE_HYPRPM_DIR:-/var/cache/hyprpm/$(id -un)}"; }
+
+# hyprpm plugins are installed: it keeps the Hyprland headers it built them with
+lyne_updates_has_plugins() {
+    command -v hyprpm &>/dev/null && [[ -d "$(_lyne_hyprpm_dir)/headersRoot" ]]
+}
+
+lyne_updates_plugins_stale() {
+    lyne_updates_has_plugins || return 1
+    # reload also loads them when they're fine: what a login does anyway
+    # Its output, not its status: it fails for other reasons too
+    local out
+    out="$(hyprpm reload -n 2>&1)"
+    grep -q -i -E "not up-to-date|mismatch" <<<"$out"
 }
