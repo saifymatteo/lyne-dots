@@ -377,6 +377,22 @@ ColumnLayout {
             description: DistroService.fedora ? I18n.tr("Counts dnf and Flatpak updates every few hours; the bar's update button installs them (with Topgrade when installed)") : I18n.tr("Counts pacman, AUR and Flatpak updates every few hours; the bar's update button installs them (with Topgrade when installed)")
             path: "systemUpdates.check"
         }
+
+        SettingRow {
+            id: topgradeRow
+
+            visible: !SystemUpdateService.hasTopgrade
+            label: I18n.tr("Topgrade")
+            description: DistroService.fedora ? I18n.tr("Optional: the update button then also updates firmware, AppImages, npm, mise and more. From the lilay/topgrade COPR, which this enables") : I18n.tr("Optional: the update button then also updates firmware, AppImages, npm, mise and more. Built from the AUR with your AUR helper")
+
+            // md-download
+            ActionButton {
+                icon: "\u{f01da}"
+                text: I18n.tr("Install")
+                baseColor: topgradeRow.controlColor
+                onClicked: SystemUpdateService.installTopgrade()
+            }
+        }
     }
 
     // ================= SYSTEM =================
