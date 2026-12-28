@@ -53,7 +53,7 @@ case "${1:-}" in
             echo
             echo -e "\e[1;33m:: Hyprland was updated: reboot to finish\e[0m"
             lyne_updates_has_plugins &&
-                echo "   Your hyprpm plugins rebuild after the next login (it asks for your password)"
+                echo "   After the next login, a terminal opens only if your hyprpm plugins need a rebuild"
         fi
         finish "$status" "All updates complete!" "An update failed"
         ;;

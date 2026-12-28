@@ -137,7 +137,7 @@ echo mesa-libGL'
     assert_output "topgrade "
 }
 
-@test "update: a Hyprland update says to reboot, and that plugins rebuild after login" {
+@test "update: a Hyprland update says to reboot, and that plugins may need a rebuild" {
     stub rpm '[[ $1 == -qa ]] && cat "$BATS_TEST_TMPDIR/hypr"'
     echo "hyprland 0.57.2-3" >"$BATS_TEST_TMPDIR/hypr"
     stub topgrade 'echo "hyprland 0.57.2-4" >"$BATS_TEST_TMPDIR/hypr"'
@@ -148,7 +148,7 @@ echo mesa-libGL'
     run "$SCRIPT" run </dev/null
     assert_success
     assert_output --partial "Hyprland was updated: reboot to finish"
-    assert_output --partial "plugins rebuild after the next login"
+    assert_output --partial "only if your hyprpm plugins need a rebuild"
 }
 
 @test "update: no reboot note when Hyprland didn't change" {
