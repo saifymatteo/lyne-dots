@@ -49,7 +49,9 @@ lyne_updates_count() {
         } 2>/dev/null | grep -c .)"
     fi
     printf 'system=%s\naur=%s\nflatpak=%s\n' "$system" "$aur" "$flatpak"
-}
+    # No stdin: nobody sees a prompt here, and dnf asking to import a repo's
+    # key would wait forever, holding the lock every other dnf needs
+} </dev/null
 
 lyne_updates_run() {
     # --yes: each tool's own "assume yes" flag
