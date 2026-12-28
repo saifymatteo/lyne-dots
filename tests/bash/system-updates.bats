@@ -51,6 +51,19 @@ fedora() { printf 'ID=fedora\n' >"$LYNE_OS_RELEASE"; }
     assert_failure
 }
 
+@test "the count never waits for an answer (dnf asks to import a repo's signing key)" {
+    fedora
+    stub dnf 'read -r answer; echo mesa-libGL'
+    stub flatpak 'exit 0'
+    # The shell's stdin: a pipe that stays open and never sends anything
+    mkfifo "$BATS_TEST_TMPDIR/stdin"
+    exec 4<>"$BATS_TEST_TMPDIR/stdin"
+    run timeout 5 "$SCRIPT" count <&4
+    exec 4>&-
+    assert_success
+    assert_output $'system=1\naur=0\nflatpak=0'
+}
+
 @test "update: Topgrade when installed, and the exit status shows" {
     stub topgrade 'exit 0'
     run "$SCRIPT" run </dev/null
