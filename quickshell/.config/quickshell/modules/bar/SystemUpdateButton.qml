@@ -6,12 +6,15 @@ import qs.services
 import "../../components/"
 
 // Pending system and app updates (SystemUpdateService), shown only when there
-// are some: the count beside md-update. Click: update everything in the
+// are some: the count beside md-update. In the warning color when a repo was
+// skipped ("!" when nothing else is pending), named in the tooltip. Click: update everything in the
 // floating terminal; right click: count again
 BarButton {
     id: root
 
-    visible: SystemUpdateService.enabled && (SystemUpdateService.total > 0 || SystemUpdateService.running)
+    readonly property bool skipped: SystemUpdateService.skippedRepos !== ""
+
+    visible: SystemUpdateService.enabled && (SystemUpdateService.total > 0 || skipped || SystemUpdateService.running)
     active: SystemUpdateService.running
     contentItem: content
     onClicked: SystemUpdateService.runUpdate()
@@ -27,11 +30,11 @@ BarButton {
             text: "\u{f06b0}"
             font.family: Config.font
             font.pixelSize: Config.fontSizeNormal
-            color: root.active ? Config.accentColor : Config.subtextColor
+            color: root.active ? Config.accentColor : root.skipped ? Config.warningColor : Config.subtextColor
         }
 
         Text {
-            text: SystemUpdateService.total > 999 ? "999+" : SystemUpdateService.total
+            text: SystemUpdateService.total > 999 ? "999+" : SystemUpdateService.total === 0 && root.skipped ? "!" : SystemUpdateService.total
             font.family: Config.font
             font.pixelSize: Config.fontSizeSmall
             font.bold: true
@@ -40,7 +43,7 @@ BarButton {
     }
 
     QsToolTip {
-        text: I18n.trn("%n update available", "%n updates available", SystemUpdateService.total)
+        text: [SystemUpdateService.total > 0 ? I18n.trn("%n update available", "%n updates available", SystemUpdateService.total) : "", SystemUpdateService.skippedText].filter(line => line !== "").join("\n")
         shown: root.hovered && !SystemUpdateService.running
     }
 }

@@ -3,7 +3,11 @@
 #   lyne_updates_count   one "key=count" line each: system (pacman repos, or
 #                        dnf), aur (the AUR helper's; Arch only) and flatpak.
 #                        Reads only: checkupdates (pacman-contrib) uses its own
-#                        copy of the sync database, dnf its metadata cache
+#                        copy of the sync database, dnf its metadata cache.
+#                        A "keys=Name, Name" line too when dnf left repos out:
+#                        it asks before it imports a repo's signing key
+#   lyne_updates_ask_keys
+#                        have dnf ask about those keys, in a terminal
 #   lyne_updates_run [--yes]
 #                        Topgrade when it's installed (it finds every package
 #                        manager on its own), else pacman -Syu and the AUR
@@ -32,11 +36,32 @@ _lyne_updates_lines() {
     "$@" 2>/dev/null | grep -c .
 }
 
+# The owners of the keys in dnf's import questions (its stderr, in English),
+# as "Name, Name"
+_lyne_updates_key_names() {
+    sed -n 's/^ *UserID *: "\(.*\)"$/\1/p' | sed 's/ *<[^>]*>$//' | sort -u | paste -sd, | sed 's/,/, /g'
+}
+
+lyne_updates_ask_keys() {
+    [[ "$(lyne_distro)" == fedora ]] || return 0
+    local names
+    names="$(LC_ALL=C.UTF-8 dnf -q repoquery --upgrades 2>&1 >/dev/null </dev/null | _lyne_updates_key_names)"
+    [[ -n "$names" ]] || return 0
+    echo -e "\e[1;33m:: Not in the update count: $names\e[0m"
+    echo "   dnf needs your OK for the signing key first. Check the fingerprint on the repo's website"
+    # The key goes to this user's dnf cache, which only the count reads
+    dnf -q repoquery --upgrades >/dev/null
+    echo
+}
+
 lyne_updates_count() {
-    local system aur=0 helper flatpak=0
+    local system aur=0 helper flatpak=0 questions keys=""
     if [[ "$(lyne_distro)" == fedora ]]; then
+        questions="$(mktemp)"
         # One line per package, though dnf lists each architecture
-        system="$(dnf -q repoquery --upgrades --qf '%{name}\n' 2>/dev/null | sort -u | grep -c .)"
+        system="$(LC_ALL=C.UTF-8 dnf -q repoquery --upgrades --qf '%{name}\n' 2>"$questions" | sort -u | grep -c .)"
+        keys="$(_lyne_updates_key_names <"$questions")"
+        rm -f "$questions"
     else
         system="$(_lyne_updates_lines checkupdates)"
         helper="$(_lyne_pkg_aur_helper)"
@@ -49,8 +74,10 @@ lyne_updates_count() {
         } 2>/dev/null | grep -c .)"
     fi
     printf 'system=%s\naur=%s\nflatpak=%s\n' "$system" "$aur" "$flatpak"
+    [[ -z "$keys" ]] || echo "keys=$keys"
     # No stdin: nobody sees a prompt here, and dnf asking to import a repo's
-    # key would wait forever, holding the lock every other dnf needs
+    # key would wait forever, holding the lock every other dnf needs. It takes
+    # the default no and skips the repo; the keys line tells the user
 } </dev/null
 
 lyne_updates_run() {

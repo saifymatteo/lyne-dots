@@ -11,6 +11,8 @@ import Quickshell.Io
 // Updating runs scripts/system-updates.sh run (Topgrade when installed) in
 // the floating terminal, and counts again when it closes.
 // systemUpdates.check turns it off.
+// dnf skips a repo whose signing key the user hasn't accepted: skippedRepos
+// names them in the button and the notification, and updating asks first
 // After a Hyprland update and a reboot, hyprpm plugins no longer load: a
 // minute after login the service checks them and rebuilds them in the
 // floating terminal (hyprpm update asks for the password).
@@ -26,6 +28,8 @@ Singleton {
     property int aur: 0
     property int flatpak: 0
     readonly property int total: system + aur + flatpak
+    property string skippedRepos: ""
+    readonly property string skippedText: skippedRepos === "" ? "" : I18n.tr("Not counted: %1. Click to check its signing key", skippedRepos)
     property bool checking: false
     property bool hasTopgrade: false
     readonly property bool running: runProc.running
@@ -53,11 +57,14 @@ Singleton {
         _runInTerminal("install-topgrade");
     }
 
-    // Once per count: a new update since the last notification notifies again
+    // Once per count and per skipped repos: a change since the last
+    // notification notifies again
     function _maybeNotify() {
-        if (total <= 0 || StateService.get("systemUpdates.notified", 0) === total)
-            return;
+        const news = (total > 0 && StateService.get("systemUpdates.notified", 0) !== total) || (skippedRepos !== "" && StateService.get("systemUpdates.notifiedRepos", "") !== skippedRepos);
         StateService.set("systemUpdates.notified", total);
+        StateService.set("systemUpdates.notifiedRepos", skippedRepos);
+        if (!news)
+            return;
         const parts = [];
         if (system > 0)
             parts.push(I18n.tr("System: %1", system));
@@ -65,15 +72,20 @@ Singleton {
             parts.push(I18n.tr("AUR: %1", aur));
         if (flatpak > 0)
             parts.push(I18n.tr("Flatpak: %1", flatpak));
-        notifyProc.command = ["timeout", "12h", "notify-send", "-a", I18n.tr("Updates"), "-i", "system-software-update", "-A", "default=" + I18n.tr("Update"), "-A", "update=" + I18n.tr("Update"), I18n.trn("%n update available", "%n updates available", total), parts.join(" · ")];
-        notifyProc.running = true;
+        const title = total > 0 ? I18n.trn("%n update available", "%n updates available", total) : I18n.tr("Some updates aren't counted");
+        const body = [parts.join(" · "), skippedText].filter(line => line !== "").join("\n");
+        notifier.createObject(root, {
+            command: ["timeout", "12h", "notify-send", "-a", I18n.tr("Updates"), "-i", "system-software-update", "-A", "default=" + I18n.tr("Update"), "-A", "update=" + I18n.tr("Update"), title, body]
+        });
     }
 
     onEnabledChanged: {
-        if (enabled)
+        if (enabled) {
             check();
-        else
+        } else {
             system = aur = flatpak = 0;
+            skippedRepos = "";
+        }
     }
 
     Timer {
@@ -123,19 +135,20 @@ Singleton {
         stdout: StdioCollector {
             onStreamFinished: {
                 const counts = {};
+                let repos = "";
                 for (const line of text.split("\n")) {
                     const i = line.indexOf("=");
-                    if (i > 0)
+                    if (line.startsWith("keys="))
+                        repos = line.slice(i + 1);
+                    else if (i > 0)
                         counts[line.slice(0, i)] = parseInt(line.slice(i + 1)) || 0;
                 }
                 root.system = counts.system ?? 0;
                 root.aur = counts.aur ?? 0;
                 root.flatpak = counts.flatpak ?? 0;
+                root.skippedRepos = repos;
                 root.checking = false;
-                if (root.total === 0)
-                    StateService.set("systemUpdates.notified", 0);
-                else
-                    root._maybeNotify();
+                root._maybeNotify();
             }
         }
     }
@@ -150,15 +163,22 @@ Singleton {
     }
 
     // notify-send prints the chosen action; it waits while the notification
-    // lives (also in the history), up to 12 hours
-    Process {
-        id: notifyProc
+    // lives (also in the history), up to 12 hours. One process each: a
+    // waiting one must not swallow the next notification
+    Component {
+        id: notifier
 
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const action = text.trim();
-                if (action === "update" || action === "default")
-                    root.runUpdate();
+        Process {
+            id: notifyProc
+            running: true
+
+            stdout: StdioCollector {
+                onStreamFinished: {
+                    const action = text.trim();
+                    if (action === "update" || action === "default")
+                        root.runUpdate();
+                    notifyProc.destroy();
+                }
             }
         }
     }
