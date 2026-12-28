@@ -64,6 +64,41 @@ fedora() { printf 'ID=fedora\n' >"$LYNE_OS_RELEASE"; }
     assert_output $'system=1\naur=0\nflatpak=0'
 }
 
+# A dnf that asks about Terra's key until it gets a yes (key-ok, like its cache)
+dnf_asks() {
+    export KEY_OK="$BATS_TEST_TMPDIR/key-ok"
+    # shellcheck disable=SC2016 # expands in the stub
+    stub dnf 'if [[ $1 == -q && ! -e $KEY_OK ]]; then
+    printf "Importing OpenPGP key 0xC1C23D8C:\n UserID     : \"Terra 45 <security@example.com>\"\nIs this ok [y/N]: " >&2
+    read -r answer; [[ $answer == y ]] && touch "$KEY_OK"
+fi
+echo mesa-libGL'
+}
+
+@test "the count names the repos dnf skipped over their signing key" {
+    fedora
+    dnf_asks
+    stub flatpak 'exit 0'
+    run "$SCRIPT" count
+    assert_output $'system=1\naur=0\nflatpak=0\nkeys=Terra 45'
+}
+
+@test "update in a terminal shows a skipped repo's key and asks; a yes counts it" {
+    command -v python3 >/dev/null || skip "needs python3 (a pseudo-terminal)"
+    fedora
+    dnf_asks
+    stub flatpak 'exit 0'
+    stub topgrade 'exit 0'
+    # y to the key, then a key to close
+    run python3 -c 'import os, pty, sys; sys.exit(os.waitstatus_to_exitcode(pty.spawn(sys.argv[1:])))' \
+        "$SCRIPT" run < <(sleep 1; echo y; sleep 1; echo x)
+    assert_success
+    assert_output --partial "Not in the update count: Terra 45"
+    assert_output --partial "Is this ok"
+    run "$SCRIPT" count
+    refute_output --partial "keys="
+}
+
 @test "update: Topgrade when installed, and the exit status shows" {
     stub topgrade 'exit 0'
     run "$SCRIPT" run </dev/null

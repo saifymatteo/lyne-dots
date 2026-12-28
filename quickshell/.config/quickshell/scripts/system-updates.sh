@@ -2,12 +2,15 @@
 # System and app updates for SystemUpdateService (the bar's update button),
 # from lyne's system-updates.sh lib.
 #
-#   system-updates.sh count   key=count lines: system, aur, flatpak
+#   system-updates.sh count   key=count lines: system, aur, flatpak; and
+#                             keys=names when dnf skipped repos whose signing
+#                             key the user hasn't accepted
 #   system-updates.sh run     update everything (Topgrade when installed),
 #                             answering the package managers' prompts (the
 #                             click was the yes; sudo still asks), then say
 #                             how it went and wait for a key: the bar runs it
-#                             in the floating terminal. After a Hyprland
+#                             in the floating terminal. It asks about skipped
+#                             repos' signing keys first. After a Hyprland
 #                             update it says to reboot
 #   system-updates.sh plugins   "stale" when the hyprpm plugins need a rebuild
 #                               (checked after login), else "ok"
@@ -42,6 +45,7 @@ finish() {
 case "${1:-}" in
     count) lyne_updates_count ;;
     run)
+        [[ -t 0 ]] && lyne_updates_ask_keys
         before="$(lyne_updates_hypr_versions)"
         lyne_updates_run --yes
         status=$?

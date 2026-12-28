@@ -361,7 +361,8 @@
     "systemUpdates": {
         "check": true,
         "intervalHours": 6,
-        "notified": 0
+        "notified": 0,
+        "notifiedRepos": ""
     },
     "matteo": {
         "switched": ""
