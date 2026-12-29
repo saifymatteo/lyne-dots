@@ -39,6 +39,9 @@ ShellRoot {
     // Counts the system and app updates ten seconds after the start
     property bool _systemUpdatesReady: SystemUpdateService.checking
 
+    // Rebuilds hyprpm plugins a Hyprland update left behind
+    property bool _hyprpm: HyprpmService.rebuilding
+
     // Applies the saved mouse cursor on start
     property string _cursor: CursorService.theme
 
