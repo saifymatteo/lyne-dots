@@ -70,7 +70,8 @@ Card {
                 MouseArea {
                     id: tileMouse
                     anchors.fill: parent
-                    enabled: tile.page !== ""
+                    // Not `enabled`: a disabled MouseArea still sets the cursor
+                    visible: tile.page !== ""
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
                     onClicked: QuickSettingsService.showPage(tile.page)
