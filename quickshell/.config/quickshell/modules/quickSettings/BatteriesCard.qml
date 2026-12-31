@@ -5,12 +5,24 @@ import qs.config
 import qs.services
 import "../../components/"
 
-// Batteries of the connected Bluetooth devices, as tiles like the toggles'
-// with a ring for the level around the icon. A click opens the Bluetooth page
+// Batteries of the connected Bluetooth devices and of the KDE Connect ones in
+// reach, as tiles like the toggles' with a ring for the level around the
+// icon. A click on a Bluetooth one opens its page
 Card {
     id: root
 
-    readonly property var batteries: BluetoothService.batteries
+    readonly property var phones: PhoneService.devices.filter(dev => dev.reachable && dev.battery >= 0).map(dev => ({
+                name: dev.name,
+                icon: PhoneService.deviceIcon(dev.type),
+                level: dev.battery,
+                charging: dev.charging,
+                page: ""
+            }))
+    // Bluetooth doesn't tell whether a device is charging
+    readonly property var batteries: BluetoothService.batteries.map(dev => Object.assign({
+                charging: false,
+                page: "bluetooth"
+            }, dev)).concat(phones)
     readonly property int count: batteries.length
 
     CardHeader {
@@ -37,13 +49,16 @@ Card {
                 required property int index
                 readonly property var battery: root.batteries[index] ?? null
                 readonly property int level: battery?.level ?? 0
-                readonly property bool low: level < 20
+                readonly property bool charging: battery?.charging ?? false
+                readonly property bool low: level < 20 && !charging
+                readonly property string page: battery?.page ?? ""
+                readonly property bool hovered: tileMouse.containsMouse
                 readonly property int ringSize: Config.fontSizeIconSmall * 2
 
                 Layout.fillWidth: true
                 implicitHeight: ringSize + Config.padding * 2
                 radius: Config.radiusLarge
-                color: tileMouse.containsMouse ? Config.surface2Color : Config.surface1Color
+                color: hovered ? Config.surface2Color : Config.surface1Color
 
                 Behavior on color {
                     enabled: !Config.themeTransitioning
@@ -55,9 +70,10 @@ Card {
                 MouseArea {
                     id: tileMouse
                     anchors.fill: parent
+                    enabled: tile.page !== ""
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: QuickSettingsService.showPage("bluetooth")
+                    onClicked: QuickSettingsService.showPage(tile.page)
                 }
 
                 RowLayout {
@@ -71,9 +87,9 @@ Card {
                         implicitHeight: tile.ringSize
                         strokeWidth: 3
                         value: tile.level
-                        color: tile.low ? Config.errorColor : Config.accentColor
+                        color: tile.charging ? Config.successColor : tile.low ? Config.errorColor : Config.accentColor
                         // The default track is the tile's hover color
-                        trackColor: tileMouse.containsMouse ? Config.surface3Color : Config.surface2Color
+                        trackColor: tile.hovered ? Config.surface3Color : Config.surface2Color
 
                         Text {
                             anchors.centerIn: parent
