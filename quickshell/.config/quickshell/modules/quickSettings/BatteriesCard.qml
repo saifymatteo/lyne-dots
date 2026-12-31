@@ -32,8 +32,7 @@ Card {
 
     GridLayout {
         Layout.fillWidth: true
-        // One device alone takes the whole row, so its name fits
-        columns: Math.max(1, Math.min(2, root.count))
+        columns: 2
         uniformCellWidths: true
         columnSpacing: Config.spacing
         rowSpacing: Config.spacing
@@ -124,6 +123,12 @@ Card {
                     }
                 }
             }
+        }
+
+        // Keeps a single tile at half the row, like the toggles
+        Item {
+            visible: root.count === 1
+            Layout.fillWidth: true
         }
     }
 }
