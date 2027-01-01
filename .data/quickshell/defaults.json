@@ -320,7 +320,8 @@
         "device": true,
         "layout": true,
         "tiling": true,
-        "bluetooth": true
+        "bluetooth": true,
+        "phone": true
     },
     "audio": {
         "maxVolume": 100,
