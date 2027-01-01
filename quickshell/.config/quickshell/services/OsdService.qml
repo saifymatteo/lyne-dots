@@ -25,7 +25,7 @@ Singleton {
     // "bluetooth" | "phone" (a Bluetooth or KDE Connect device connected or
     // disconnected)
     property string kind: "volume"
-    // Monitor focused when the OSD opened (osd.monitor "focused")
+    // Monitor the OSD opened on (osd.monitor "focused" or "primary")
     property string screenName: ""
 
     // Positions each style offers (osd.position), the first is the fallback
@@ -157,7 +157,7 @@ Singleton {
             return;
         root.kind = kind;
         if (!root.shown)
-            root.screenName = Hyprland.focusedMonitor?.name ?? "";
+            root.screenName = Config.osdMonitor === "primary" ? MonitorsService.primaryOrFocused() : Hyprland.focusedMonitor?.name ?? "";
         root.shown = true;
         exitTimer.stop();
         if (root.held)
